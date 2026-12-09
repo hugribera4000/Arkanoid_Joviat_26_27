@@ -1,42 +1,81 @@
-using System;
 using UnityEngine;
 
 public class Player : MonoBehaviour
 {
-    public float speed;
-    public KeyCode keyLeft;
-    public KeyCode keyRight;
+    public float speed = 14f;
 
-    public GameObject border_right;
-    public GameObject border_left;
-    
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
+    private float leftLimit = -9.5f;
+    private float rightLimit = 9.3f;
+    private Vector3 originalScale;
+    private bool canMove;
+
+    public Vector2 MovementVelocity { get; private set; }
+
+    void Awake()
     {
-        Debug.Log("Start");
+        speed = Mathf.Max(speed, 14f);
+        originalScale = transform.localScale;
     }
 
-    // Update is called once per frame
+    public void SetLimits(float left, float right)
+    {
+        leftLimit = left;
+        rightLimit = right;
+    }
+
+    public void SetCanMove(bool value)
+    {
+        canMove = value;
+        MovementVelocity = Vector2.zero;
+    }
+
+    public void SetExpanded(bool expanded)
+    {
+        Vector3 scale = originalScale;
+        scale.x *= expanded ? 1.5f : 1f;
+        transform.localScale = scale;
+    }
+
+    public void ResetPaddle()
+    {
+        transform.localScale = originalScale;
+        transform.position = new Vector3(0f, transform.position.y, transform.position.z);
+        MovementVelocity = Vector2.zero;
+    }
+
     void Update()
     {
-        
-    }
+        if (!canMove)
+        {
+            MovementVelocity = Vector2.zero;
+            return;
+        }
 
-    private void FixedUpdate()
-    {
-        if (Input.GetKey(keyRight) &&
-            transform.position.x < border_right.transform.position.x)
+        float move = 0f;
+        if (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A))
         {
-            //Right:
-            transform.position += Vector3.right * Time.fixedDeltaTime*speed;
+            move -= 1f;
         }
-        
-        if (Input.GetKey(keyLeft)  &&
-            transform.position.x > border_left.transform.position.x)
+
+        if (Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D))
         {
-            //Left:
-            transform.position -= Vector3.right * Time.fixedDeltaTime*speed;
+            move += 1f;
         }
-        
+
+        Vector3 previousPosition = transform.position;
+        Renderer playerRenderer = GetComponent<Renderer>();
+        Collider2D playerCollider = GetComponent<Collider2D>();
+        float halfWidth = playerRenderer != null ? playerRenderer.bounds.extents.x : 0f;
+        if (playerCollider != null)
+        {
+            halfWidth = Mathf.Max(halfWidth, playerCollider.bounds.extents.x);
+        }
+        Vector3 position = previousPosition;
+        position.x = Mathf.Clamp(position.x + move * speed * Time.deltaTime,
+            leftLimit + halfWidth, rightLimit - halfWidth);
+        transform.position = position;
+        MovementVelocity = Time.deltaTime > 0f
+            ? (position - previousPosition) / Time.deltaTime
+            : Vector2.zero;
     }
 }
